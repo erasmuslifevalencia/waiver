@@ -65,6 +65,8 @@
   .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .opt { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 14px; padding: 12px; cursor: pointer; }
   .opt[aria-pressed="true"] { border: 2px solid var(--plum); background: #F7E8F0; }
+  .opt:disabled { cursor: default; border-color: #CFE8D9; background: var(--gsoft, #E8F5EE); }
+  .opt:disabled b { color: var(--gtext); } .opt:disabled span { color: var(--gtext); font-weight: 600; }
   .opt b { display: block; } .opt span { font-size: 14px; color: var(--muted); }
   .big { font: 700 38px/1.1 var(--display); color: var(--plum); }
   .box { border-radius: 12px; padding: 10px 12px; }
@@ -576,7 +578,7 @@ function vAdd() {
   if (!t.extras.length) return '<div class="card">No extras set for this trip. The office adds them in the EXTRAS tab.</div>';
   const mineT = S.data.travellers.filter(x => x.bus === String(S.data.session.bus) || t.buses.length < 2);
   const tr = A.t && S.data.travellers.find(x => String(x.id) === String(A.t));
-  const x = A.extra && t.extras.find(z => z.name === A.extra);
+  let x = A.extra && t.extras.find(z => z.name === A.extra);
   let h = '<h2>Add an extra</h2><span class="lbl" style="margin-top:0">Traveller</span>';
   if (tr) h += `<div class="picked"><b>${esc(tr.name)}</b><button class="link" data-act="unpick">Change</button></div>`;
   else {
@@ -585,8 +587,20 @@ function vAdd() {
     h += `<input id="addQ" type="search" placeholder="Type a name" value="${esc(A.q)}" autocomplete="off">` +
       (res.length ? '<div class="results">' + res.map(z => `<button data-pick="${esc(z.id)}">${esc(z.name)}</button>`).join('') + '</div>' : '');
   }
-  h += '<span class="lbl">Extra</span><div class="grid2">' + t.extras.map(z =>
-    `<button class="opt" data-extra="${esc(z.name)}" aria-pressed="${A.extra === z.name}"><b>${esc(z.name)}</b><span>${Core.priceLabel(z, S.data.trip, S.cur)}</span></button>`).join('') + '</div>';
+  // Extras the traveller already has (booked at the office, already sold, or already in the list) can't be added twice.
+  // Extras asked per day (e.g. a meal) stay open: they can be bought for several days.
+  const LKa = v => String(v || '').trim().toLowerCase();
+  const owned = z => {
+    if (!tr || z.askDay) return '';
+    if (tr.options.some(o => LKa(o) === LKa(z.name))) return 'Booked at office';
+    if (extrasOf(tr.id, entries()).some(e => LKa(e.extra) === LKa(z.name))) return 'Already bought';
+    if ((A.basket || []).some(b => LKa(b.extra) === LKa(z.name))) return 'In the list';
+    return '';
+  };
+  if (x && owned(x)) { A.extra = null; A.choice = ''; x = null; }
+  h += '<span class="lbl">Extra</span><div class="grid2">' + t.extras.map(z => { const o = owned(z);
+    return o ? `<button class="opt" disabled aria-label="${esc(z.name)}: ${esc(o)}"><b>${esc(z.name)}</b><span>✓ ${esc(o)}</span></button>`
+      : `<button class="opt" data-extra="${esc(z.name)}" aria-pressed="${A.extra === z.name}"><b>${esc(z.name)}</b><span>${Core.priceLabel(z, S.data.trip, S.cur)}</span></button>`; }).join('') + '</div>';
   if (x && x.choices.length) h += '<span class="lbl">Choice</span><div class="pills">' + x.choices.map(c =>
     `<button class="pill" data-choice="${esc(c)}" aria-pressed="${A.choice === c}">${esc(c)}${x.prices && x.prices[c] !== x.price || Core.priceLabel(x, t, 'EUR').indexOf('–') >= 0 ? ' · ' + m(Core.price(x, c)) : ''}</button>`).join('') + '</div>';
   if (x && x.askDay) h += `<label class="lbl" for="addDay">For which day</label><input id="addDay" type="date" value="${esc(A.day)}">`;
