@@ -361,20 +361,38 @@ function listsFor(date) {
   t.extras.forEach(x => add(x.name, false));
   return out;
 }
+/** Days of the trip, read from its Dates text ("4–13 Dec 2026", "28 Nov – 2 Dec 2026"). [] if it can't be read. */
+function tripDays() {
+  const M = { jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11 };
+  const r = String(S.data.trip.dates || '').match(/(\d{1,2})\s*([A-Za-z]{3})?[a-z]*\s*[–—-]\s*(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/);
+  if (!r) return [];
+  const m2 = M[r[4].toLowerCase()], m1 = r[2] ? M[r[2].toLowerCase()] : m2, y = +r[5];
+  if (m1 === undefined || m2 === undefined) return [];
+  const start = new Date(m1 > m2 ? y - 1 : y, m1, +r[1], 12), end = new Date(y, m2, +r[3], 12), out = [];
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  for (let d = new Date(start); d <= end && out.length < 40; d.setDate(d.getDate() + 1)) out.push(iso(d));
+  return out;
+}
+/** Days offered in the Lists tab: the trip's days (fallback: around today), plus any day that already has ticks. */
 function listDays() {
-  const set = {}, base = new Date(Core.today() + 'T12:00:00');
-  for (let i = -2; i <= 1; i++) { const d = new Date(base); d.setDate(d.getDate() + i); set[d.toISOString().slice(0, 10)] = 1; }
-  Object.keys(S.att).forEach(k => { set[k.slice(0, 10)] = 1; });
-  set[S.L.date] = 1;
+  const set = {};
+  let days = tripDays();
+  if (!days.length) {
+    const base = new Date(Core.today() + 'T12:00:00');
+    for (let i = -2; i <= 1; i++) { const d = new Date(base); d.setDate(d.getDate() + i); days.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0')); }
+  }
+  days.forEach(d => { set[d] = 1; });
+  Object.keys(S.att).forEach(k => { if (Object.values(S.att[k]).length && S.att[k].p) set[k.slice(0, 10)] = 1; });
   return Object.keys(set).sort();
 }
 function vLists() {
-  const L = S.L, lists = listsFor(L.date);
+  const L = S.L, days = listDays();
+  if (days.indexOf(L.date) < 0) L.date = days.indexOf(Core.today()) >= 0 ? Core.today() : days[0];
+  const lists = listsFor(L.date);
   if (L.list === '__dep' && S.data.trip.deposit) return vDep();
   const cur = L.list && lists.find(z => z.label === L.list);
   if (cur) return L.edit ? vGroups(cur) : vList(cur);
   L.list = null;
-  const days = listDays();
   let h = '';
   if (S.data.trip.deposit) {
     const st = Core.depState(entries().filter(mine)), mt = myTravellers(), paid = mt.filter(x => st.per[x.id] && st.per[x.id].gave > 0).length;
@@ -398,7 +416,8 @@ function vList(z) {
   const here = inG.filter(m => markOf(z.label, m.x).p).length;
   const shown = L.miss ? inG.filter(m => !markOf(z.label, m.x).p) : inG;
   let h = `<button class="back" data-lback="1">‹ All lists</button><h2 style="margin-top:0">${esc(z.label)} · ${esc(Core.dayLabel(L.date))}</h2>` +
-    `<div class="counter"><div class="box in"><b>${here} ${word[0]}</b>of ${inG.length}</div><button class="box out" data-act="lmiss"><b>${inG.length - here} ${word[1]}</b>${L.miss ? 'show everyone' : 'tap to see who'}</button></div>`;
+    `<div class="counter"><div class="box in"><b>${here} ${word[0]}</b>of ${inG.length}</div><button class="box out" data-act="lmiss"><b>${inG.length - here} ${word[1]}</b>${L.miss ? 'show everyone' : 'tap to see who'}</button></div>` +
+    `<button class="btn ghost" data-act="ledit" style="margin:0 0 10px">${ng ? 'Change groups' : 'Make groups (split into sub-groups)'}</button>`;
   const choices = {};
   inG.forEach(m => { if (m.choice) m.choice.split(' + ').forEach(c => { choices[c] = choices[c] || [0, 0]; choices[c][0]++; if (markOf(z.label, m.x).p) choices[c][1]++; }); });
   if (Object.keys(choices).length > 1 || food && Object.keys(choices).length) h += '<div class="tally">' + Object.keys(choices).sort().map(c => `<div>${esc(c)} <b>${choices[c][0]}</b> · ${choices[c][1]} ${word[0]}</div>`).join('') + '</div>';
@@ -413,7 +432,6 @@ function vList(z) {
     return `<div class="prow ${mk.p ? 'here' : ''}"><div><div class="nm">${esc(m.x.name)}</div>${m.choice || (mk.g && !L.grp) ? '<div class="chips" style="margin-top:3px">' + (m.choice ? `<span class="chip x">${esc(m.choice)}</span>` : '') + (mk.g && !L.grp ? `<span class="gb">G${mk.g}</span>` : '') + '</div>' : ''}</div>` +
       `<button class="check" data-lmark="${esc(m.x.id)}" aria-pressed="${!!mk.p}" aria-label="${esc(m.x.name)} ${mk.p ? word[0] : word[1]}">${mk.p ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : ''}</button></div>`; }).join('');
   if (!shown.length) h += `<div class="card muted" style="margin-top:8px">${L.miss ? 'Nobody ' + word[1] + '.' : 'Nobody in this group.'}</div>`;
-  h += `<button class="btn ghost" data-act="ledit">${ng ? 'Change groups' : 'Make groups'}</button>`;
   if (ms.some(m => markOf(z.label, m.x).p)) h += `<p class="note"><button class="link" data-act="lreset">Untick everyone in this list</button></p>`;
   return h;
 }
