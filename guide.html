@@ -359,6 +359,9 @@ function listsFor(date) {
   };
   t.optionCols.forEach(o => add(o, true));
   t.extras.forEach(x => add(x.name, false));
+  // Headcount of the whole bus (boarding, after each stop): always first.
+  if (mineT.length) out.unshift({ label: 'Everyone (headcount)', booked: true, all: true,
+    members: mineT.map(x => ({ x, choice: '' })).sort((a, b) => a.x.name.localeCompare(b.x.name)) });
   return out;
 }
 /** Days of the trip, read from its Dates text ("4–13 Dec 2026", "28 Nov – 2 Dec 2026"). [] if it can't be read. */
@@ -401,7 +404,8 @@ function vLists() {
   h += '<div class="pills">' + days.map(d => `<button class="pill" data-ldate="${d}" aria-pressed="${L.date === d}">${esc(Core.dayLabel(d))}${d === Core.today() ? ' · today' : ''}</button>`).join('') + '</div>';
   const row = z => { const n = z.members.filter(m => markOf(z.label, m.x).p).length, gs = new Set(z.members.map(m => markOf(z.label, m.x).g).filter(Boolean)).size;
     return `<button class="lrow" data-lopen="${esc(z.label)}"><div style="flex:1"><div class="nm">${esc(z.label)}</div><div class="sub">${n} of ${z.members.length} checked${gs ? ' · ' + gs + ' group' + (gs > 1 ? 's' : '') : ''}</div><div class="bar"><i style="width:${Math.round(n / z.members.length * 100)}%"></i></div></div><span class="go" aria-hidden="true">›</span></button>`; };
-  const bk = lists.filter(z => z.booked), sd = lists.filter(z => !z.booked);
+  const all = lists.filter(z => z.all), bk = lists.filter(z => z.booked && !z.all), sd = lists.filter(z => !z.booked);
+  if (all.length) h += '<div class="sec">Whole bus</div>' + all.map(row).join('');
   if (bk.length) h += '<div class="sec">Booked at the office</div>' + bk.map(row).join('');
   if (sd.length) h += '<div class="sec">Sold in the bus</div>' + sd.map(row).join('');
   if (!lists.length) h += '<div class="card muted" style="margin-top:10px">No list for this day.</div>';
