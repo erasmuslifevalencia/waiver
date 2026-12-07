@@ -56,7 +56,7 @@
 </div>
 
 <script src="config.js?v=5"></script>
-<script src="app-core.js?v=3"></script>
+<script src="app-core.js?v=4"></script>
 <script>
 const $ = id => document.getElementById(id);
 let KEY = decodeURIComponent(location.hash.slice(1)), TRIPS = [], TRIP = null, D = null, F = { bus: '', type: '' };
@@ -100,7 +100,12 @@ function render() {
     rows.map(r => `<tr><td>${esc(r.label)}</td>${buses.map(b => `<td class="n">${r.per[b] || 0}</td>`).join('')}<td class="n"><b>${r.total}</b></td></tr>`).join('') + '</tbody></table></div>';
   const ex = Core.extraTotals(t, all, '');
   h += '<h2>Extras sold · all days</h2><div class="grid">' + (ex.length ? ex.map(x => table(x.name + ' · ' + x.total, x.rows)).join('') : '<div class="card muted">No extras set for this trip.</div>') + '</div>';
-  if (t.optionCols.length) h += '<h2>Booked options</h2><div class="grid">' + table('Options', Core.optionTotals(t, D.travellers)) + '</div>';
+  if (t.optionCols.length) {
+    const ot = Core.optionTotals(t, D.travellers, all);
+    h += '<h2>Booked at the office <span class="muted" style="font-size:14px;font-weight:400">· bus sales not included, except in the last column</span></h2><div class="card"><table><thead><tr><th></th>' +
+      buses.map(b => `<th class="n">Bus ${esc(b)}</th>`).join('') + '<th class="n">Total</th><th class="n">Incl. bus sales</th></tr></thead><tbody>' +
+      ot.map(r => `<tr><td>${esc(r.label)}</td>${buses.map(b => `<td class="n">${r.per[b] || 0}</td>`).join('')}<td class="n">${r.total}</td><td class="n"><b>${r.withBus}</b></td></tr>`).join('') + '</tbody></table></div>';
+  }
 
   const list = all.filter(e => (!F.bus || String(e.bus) === F.bus) && (!F.type || (F.type === 'DEP' ? Core.isDeposit(e) : e.type === F.type))).sort((a, b) => String(b.created).localeCompare(String(a.created)));
   h += `<h2>All entries</h2><div class="tools">

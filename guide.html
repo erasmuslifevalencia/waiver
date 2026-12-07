@@ -162,7 +162,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="config.js?v=5"></script>
-<script src="app-core.js?v=3"></script>
+<script src="app-core.js?v=4"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -695,7 +695,12 @@ function vTot() {
     days.map(d => `<button class="pill" data-day="${d}" aria-pressed="${S.totDay === d}">${esc(Core.dayLabel(d))}</button>`).join('') + '</div>';
   const ex = Core.extraTotals(t, all, S.totDay);
   h += ex.map(x => table(x.name, x.rows, x.total)).join('');
-  if (t.optionCols.length) h += table('Booked options', Core.optionTotals(t, S.data.travellers), null);
+  if (t.optionCols.length) {
+    const ot = Core.optionTotals(t, S.data.travellers, all);
+    h += `<div class="card"><h2 style="margin:0">Booked at the office</h2><div class="muted" style="margin:2px 0 6px">Bus sales not included, except in the last column.</div>` +
+      `<table><thead><tr><th></th>${buses.map(b => `<th>Bus ${esc(b)}</th>`).join('')}${buses.length > 1 ? '<th>Total</th>' : ''}<th>Incl. bus sales</th></tr></thead><tbody>` +
+      ot.map(r => `<tr><td>${esc(r.label)}</td>${buses.map(b => `<td>${r.per[b] || 0}</td>`).join('')}${buses.length > 1 ? `<td>${r.total}</td>` : ''}<td><b>${r.withBus}</b></td></tr>`).join('') + '</tbody></table></div>';
+  }
   h += `<button class="btn ghost" data-act="copyTot">Copy to send by WhatsApp</button>`;
   h += `<p class="muted" style="text-align:center;margin-top:20px">${esc(S.data.session.guide)} · <button class="link" data-act="logout">Log out</button></p>`;
   return h;

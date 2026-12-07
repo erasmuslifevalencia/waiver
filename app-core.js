@@ -102,13 +102,17 @@
     });
   };
 
-  /** Booked options per bus from the options sheet. */
-  C.optionTotals = function (trip, travellers) {
-    const buses = trip.buses.map(b => b.bus);
+  /** Booked options per bus from the options sheet. withBus = travellers who have it, booked at the office OR bought in the bus
+   *  (an extra of the same name, case ignored), each person counted once. */
+  C.optionTotals = function (trip, travellers, entries) {
+    const buses = trip.buses.map(b => b.bus), K = v => String(v || '').trim().toLowerCase();
+    const sold = {};
+    (entries || []).forEach(e => { if (e.type === 'SALE' && e.status !== 'CANCELLED') sold[K(e.extra) + '|' + e.travellerId] = 1; });
     return trip.optionCols.map(o => {
-      const per = {};
-      buses.forEach(b => { per[b] = travellers.filter(t => t.bus === b && t.options.indexOf(o) >= 0).length; });
-      return { label: o, per: per, total: travellers.filter(t => t.options.indexOf(o) >= 0).length };
+      const per = {}, has = t => t.options.indexOf(o) >= 0;
+      buses.forEach(b => { per[b] = travellers.filter(t => t.bus === b && has(t)).length; });
+      return { label: o, per: per, total: travellers.filter(has).length,
+        withBus: travellers.filter(t => has(t) || sold[K(o) + '|' + t.id]).length };
     });
   };
 
